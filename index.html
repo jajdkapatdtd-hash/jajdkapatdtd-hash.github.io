@@ -1,1 +1,737 @@
 # jajdkapatdtd-hash.github.io
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusSprout - 集中タイマー & バーチャル・フォレストガーデン</title>
+    <meta name="description" content="集中時間に合わせて植物を育て、バーチャルな森を作るFocusSprout。タイマー、環境音、実績をまとめて管理できます。">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- 独自CSS -->
+    <link rel="stylesheet" href="app.css">
+</head>
+
+<body class="bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-100 dark:from-slate-950 dark:via-emerald-950 dark:to-slate-900 text-slate-800 dark:text-slate-100 min-h-screen flex items-center justify-center p-2 sm:p-4 transition-colors duration-300">
+
+    <div id="app-container" class="w-full max-w-[480px] min-h-[90vh] sm:min-h-[850px] glass-panel rounded-3xl shadow-2xl flex flex-col overflow-hidden relative border">
+
+        <!-- ヘッダー -->
+        <header class="px-5 py-4 flex items-center justify-between border-b border-slate-200/50 dark:border-slate-800/50 z-10">
+
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
+                    <i class="fa-solid fa-seedling text-lg"></i>
+                </div>
+
+                <div>
+                    <h1 class="font-bold text-base tracking-tight bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">
+                        FocusSprout
+                    </h1>
+
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                        バーチャル・フォレストガーデン
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+
+                <!-- テーマ切り替え -->
+                <button
+                    id="theme-toggle"
+                    class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-slate-600 dark:text-slate-300 hover:scale-105 active:scale-95 transition shadow-sm"
+                    title="テーマ切り替え"
+                >
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block text-amber-400"></i>
+                </button>
+
+                <!-- 全体サウンド -->
+                <button
+                    id="sound-master-btn"
+                    class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-slate-600 dark:text-slate-300 hover:scale-105 active:scale-95 transition shadow-sm relative"
+                    title="サウンド再生・停止切替"
+                >
+                    <i class="fa-solid fa-volume-high" id="sound-icon-global"></i>
+
+                    <span
+                        id="sound-wave-badge"
+                        class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 rounded-full hidden animate-ping"
+                    ></span>
+                </button>
+
+            </div>
+        </header>
+
+
+        <!-- メインコンテンツ -->
+        <main class="flex-1 overflow-y-auto relative pb-20">
+
+
+            <!-- =====================================
+                 VIEW 1：タイマー・植物育成
+            ====================================== -->
+
+            <section id="view-timer" class="p-5 flex flex-col items-center animate-fadeIn">
+
+                <!-- 状態表示 -->
+                <div class="w-full flex items-center justify-between mb-4 bg-emerald-500/10 dark:bg-emerald-500/15 px-4 py-2.5 rounded-2xl border border-emerald-500/20">
+
+                    <div class="flex items-center space-x-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+
+                        <span id="timer-status-text" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                            育成待機中 (種を選ぼう)
+                        </span>
+                    </div>
+
+                    <div
+                        class="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-white/80 dark:bg-slate-800/80 px-2.5 py-1 rounded-full shadow-xs"
+                        id="current-plant-badge-name"
+                    >
+                        🌳 大樹の種
+                    </div>
+
+                </div>
+
+
+                <!-- 植物選択 -->
+                <div class="w-full grid grid-cols-4 gap-2 mb-6">
+
+                    <button
+                        onclick="selectPlant('tree')"
+                        class="plant-sel-btn flex flex-col items-center p-2 rounded-2xl glass-card border-2 border-emerald-500 transition shadow-sm hover:scale-105"
+                        data-plant="tree"
+                    >
+                        <span class="text-2xl mb-1">🌳</span>
+                        <span class="text-[11px] font-semibold">ツリー</span>
+                    </button>
+
+                    <button
+                        onclick="selectPlant('cactus')"
+                        class="plant-sel-btn flex flex-col items-center p-2 rounded-2xl glass-card border-2 border-transparent opacity-70 transition shadow-sm hover:scale-105"
+                        data-plant="cactus"
+                    >
+                        <span class="text-2xl mb-1">🌵</span>
+                        <span class="text-[11px] font-semibold">サボテン</span>
+                    </button>
+
+                    <button
+                        onclick="selectPlant('sunflower')"
+                        class="plant-sel-btn flex flex-col items-center p-2 rounded-2xl glass-card border-2 border-transparent opacity-70 transition shadow-sm hover:scale-105"
+                        data-plant="sunflower"
+                    >
+                        <span class="text-2xl mb-1">🌻</span>
+                        <span class="text-[11px] font-semibold">ひまわり</span>
+                    </button>
+
+                    <button
+                        onclick="selectPlant('sakura')"
+                        class="plant-sel-btn flex flex-col items-center p-2 rounded-2xl glass-card border-2 border-transparent opacity-70 transition shadow-sm hover:scale-105"
+                        data-plant="sakura"
+                    >
+                        <span class="text-2xl mb-1">🌸</span>
+                        <span class="text-[11px] font-semibold">桜</span>
+                    </button>
+
+                </div>
+
+
+                <!-- 円形タイマー -->
+                <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center mb-6">
+
+                    <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+
+                        <circle
+                            cx="50"
+                            cy="50"
+                            r="44"
+                            stroke="currentColor"
+                            stroke-width="6"
+                            class="text-slate-200 dark:text-slate-800 fill-none"
+                        ></circle>
+
+                        <circle
+                            id="timer-progress-ring"
+                            cx="50"
+                            cy="50"
+                            r="44"
+                            stroke="currentColor"
+                            stroke-width="6"
+                            stroke-dasharray="276.46"
+                            stroke-dashoffset="0"
+                            stroke-linecap="round"
+                            class="text-emerald-500 fill-none transition-all duration-1000"
+                        ></circle>
+
+                    </svg>
+
+
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+
+                        <div
+                            id="plant-visual"
+                            class="text-5xl sm:text-6xl mb-2 plant-glow transition-all duration-500 transform hover:scale-110 cursor-pointer"
+                            title="現在の生育ステージ"
+                        >
+                            🌱
+                        </div>
+
+                        <div
+                            id="plant-stage-label"
+                            class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1 uppercase tracking-wider"
+                        >
+                            種 (Stage 1)
+                        </div>
+
+                        <div
+                            id="timer-display"
+                            class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100 font-mono"
+                        >
+                            00:25:00
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- 時間設定 -->
+                <div class="flex items-center justify-center space-x-2 mb-6 w-full">
+
+                    <button
+                        onclick="setTimerMinutes(15)"
+                        data-minutes="15"
+                        class="time-preset px-3 py-1.5 rounded-xl glass-card text-xs font-semibold hover:bg-emerald-500 hover:text-white transition shadow-xs"
+                    >
+                        15分
+                    </button>
+
+                    <button
+                        onclick="setTimerMinutes(25)"
+                        data-minutes="25"
+                        class="time-preset px-3 py-1.5 rounded-xl glass-card text-xs font-semibold hover:bg-emerald-500 hover:text-white transition shadow-xs"
+                    >
+                        25分
+                    </button>
+
+                    <button
+                        onclick="setTimerMinutes(45)"
+                        data-minutes="45"
+                        class="time-preset px-3 py-1.5 rounded-xl glass-card text-xs font-semibold hover:bg-emerald-500 hover:text-white transition shadow-xs"
+                    >
+                        45分
+                    </button>
+
+                    <button
+                        onclick="setTimerMinutes(60)"
+                        data-minutes="60"
+                        class="time-preset px-3 py-1.5 rounded-xl glass-card text-xs font-semibold hover:bg-emerald-500 hover:text-white transition shadow-xs"
+                    >
+                        60分
+                    </button>
+
+                    <button
+                        onclick="openCustomModal()"
+                        class="px-3 py-1.5 rounded-xl glass-card text-xs font-semibold hover:bg-emerald-500 hover:text-white transition shadow-xs flex items-center space-x-1"
+                    >
+                        <i class="fa-solid fa-sliders text-[10px]"></i>
+                        <span>自由</span>
+                    </button>
+
+                </div>
+
+
+                <!-- タイマー操作 -->
+                <div class="flex items-center space-x-4 w-full px-4">
+
+                    <button
+                        id="timer-main-btn"
+                        onclick="toggleTimer()"
+                        class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-base shadow-lg shadow-emerald-500/30 hover:opacity-95 active:scale-98 transition flex items-center justify-center space-x-2"
+                    >
+                        <i class="fa-solid fa-play text-sm"></i>
+                        <span id="timer-btn-text">集中スタート</span>
+                    </button>
+
+                    <button
+                        id="timer-reset-btn"
+                        onclick="resetTimer()"
+                        class="w-12 h-12 rounded-2xl glass-card flex items-center justify-center text-slate-500 hover:text-rose-500 hover:border-rose-500/30 active:scale-95 transition shadow-sm"
+                        title="リセット"
+                    >
+                        <i class="fa-solid fa-rotate-right text-base"></i>
+                    </button>
+
+                </div>
+
+
+                <!-- 今日の名言 -->
+                <div class="mt-6 w-full glass-card p-3.5 rounded-2xl flex items-start space-x-3 border shadow-xs">
+
+                    <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-quote-left text-xs"></i>
+                    </div>
+
+                    <div class="flex-1">
+                        <p
+                            id="daily-quote"
+                            class="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed"
+                        >
+                            「千里の道も一歩から。今日の小さな集中が、豊かな森を作る。」
+                        </p>
+
+                        <span class="text-[10px] text-slate-400 mt-1 block font-semibold">
+                            本日のワーク・インスピレーション
+                        </span>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- =====================================
+                 VIEW 2：フォレスト
+            ====================================== -->
+
+            <section id="view-forest" class="p-5 hidden animate-fadeIn">
+
+                <div class="flex items-center justify-between mb-4">
+
+                    <div>
+                        <h2 class="font-bold text-lg">マイフォレスト広場</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            育て上げた植物のコレクションと森の記録
+                        </p>
+                    </div>
+
+                    <div class="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-bold border border-emerald-500/20">
+                        収穫数: <span id="total-harvested-count">0</span>本
+                    </div>
+
+                </div>
+
+
+                <!-- 森のグリッド -->
+                <div class="glass-card p-4 rounded-3xl mb-6 border shadow-sm">
+
+                    <div class="flex items-center justify-between mb-3">
+
+                        <span class="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-map-location-dot text-emerald-500"></i>
+                            <span>森林草原グリッド (最新20区画)</span>
+                        </span>
+
+                        <span id="forest-status-summary" class="text-[10px] text-slate-400">
+                            大自然を育もう
+                        </span>
+
+                    </div>
+
+                    <div
+                        id="forest-grid"
+                        class="grid grid-cols-5 gap-2.5 min-h-[160px] p-2 bg-slate-100/50 dark:bg-slate-900/40 rounded-2xl border border-slate-200/50 dark:border-slate-800/50 items-center justify-center"
+                    ></div>
+
+                </div>
+
+
+                <!-- 植物図鑑 -->
+                <h3 class="font-bold text-sm mb-3 flex items-center space-x-1.5">
+                    <i class="fa-solid fa-book-open text-emerald-500"></i>
+                    <span>植物図鑑 & レベル状況</span>
+                </h3>
+
+                <div class="space-y-3 mb-6" id="encyclopedia-list"></div>
+
+
+                <!-- 履歴 -->
+                <h3 class="font-bold text-sm mb-3 flex items-center space-x-1.5">
+                    <i class="fa-solid fa-calendar-days text-emerald-500"></i>
+                    <span>過去のセッション履歴</span>
+                </h3>
+
+                <div id="history-log-container" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+
+            </section>
+
+
+
+            <!-- =====================================
+                 VIEW 3：リラックスサウンド
+            ====================================== -->
+
+            <section id="view-sounds" class="p-5 hidden animate-fadeIn">
+
+                <div class="mb-4">
+                    <h2 class="font-bold text-lg">🌿 リラックスサウンド</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        たき火やせせらぎの音でリラックス
+                    </p>
+                </div>
+
+
+                <div class="glass-card p-5 rounded-3xl border shadow-sm text-center">
+
+                    <!-- サウンド切り替え -->
+                    <div class="grid grid-cols-2 gap-2 mb-5">
+
+                        <button
+                            class="sound-tab active py-2.5 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500 text-white text-xs font-bold transition shadow-xs flex items-center justify-center space-x-1"
+                            onclick="switchAmbientSound('fire')"
+                            type="button"
+                        >
+                            <span>🔥</span>
+                            <span>たき火</span>
+                        </button>
+
+                        <button
+                            class="sound-tab py-2.5 px-3 rounded-xl border border-slate-300/30 bg-slate-200/50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 text-xs font-semibold transition hover:bg-emerald-500/20 flex items-center justify-center space-x-1"
+                            onclick="switchAmbientSound('stream')"
+                            type="button"
+                        >
+                            <span>🌊</span>
+                            <span>せせらぎ</span>
+                        </button>
+
+                    </div>
+
+
+                    <div id="soundIcon" class="text-6xl mb-2 sound-icon-anim">🔥</div>
+
+                    <h3 id="soundTitle" class="font-bold text-base mb-1">
+                        たき火の音
+                    </h3>
+
+                    <p id="soundDesc" class="text-xs text-slate-500 dark:text-slate-400 mb-6">
+                        パチパチと燃える炎の音で、ゆったりした時間を。
+                    </p>
+
+
+                    <!-- 音声 -->
+                    <audio id="ambientSound" loop preload="auto">
+                        <source id="audioSource" src="" type="audio/mpeg">
+                    </audio>
+
+
+                    <!-- 再生ボタン -->
+                    <div class="flex justify-center items-center space-x-2 mb-5">
+
+                        <button
+                            id="playButton"
+                            onclick="toggleAmbientPlay()"
+                            class="flex-1 py-3 rounded-2xl bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-500/20 hover:opacity-90 transition"
+                        >
+                            ▶ 再生する
+                        </button>
+
+                    </div>
+
+
+                    <!-- 音量 -->
+                    <div class="text-left mb-3">
+
+                        <p class="text-xs font-semibold mb-1.5 text-slate-600 dark:text-slate-300">
+                            🔊 音量調整
+                        </p>
+
+                        <input
+                            type="range"
+                            id="volumeRange"
+                            min="0"
+                            max="1"
+                            step="0.01"
+                            value="0.5"
+                            oninput="changeAmbientVolume(this.value)"
+                            class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                        >
+
+                    </div>
+
+
+                    <p id="status" class="text-xs text-slate-400">停止中</p>
+
+                    <p class="text-[10px] text-slate-400 mt-1">
+                        🔁 ループ再生：オン
+                    </p>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- =====================================
+                 VIEW 4：実績・称号
+            ====================================== -->
+
+            <section id="view-badges" class="p-5 hidden animate-fadeIn">
+
+                <!-- レベル情報 -->
+                <div class="glass-card p-4 rounded-3xl mb-5 border shadow-sm flex items-center space-x-4 bg-gradient-to-r from-emerald-500/10 to-teal-500/10">
+
+                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center text-2xl shadow-lg shadow-emerald-500/30">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+
+                    <div class="flex-1">
+
+                        <div class="flex items-center justify-between">
+
+                            <h3 id="rpg-rank-title" class="font-extrabold text-base">
+                                新米の芽吹き人
+                            </h3>
+
+                            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-white/80 dark:bg-slate-800/80 px-2 py-0.5 rounded-full shadow-xs">
+                                Lv.<span id="rpg-level">1</span>
+                            </span>
+
+                        </div>
+
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">
+                            総集中時間: <span id="rpg-total-mins">0</span>分
+                        </p>
+
+                        <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                            <div
+                                id="rpg-xp-bar"
+                                class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-0 transition-all duration-500"
+                            ></div>
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- デイリークエスト -->
+                <div class="mb-6">
+
+                    <h3 class="font-bold text-sm mb-3 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-list-check text-emerald-500"></i>
+                        <span>デイリークエスト</span>
+                    </h3>
+
+                    <div id="quests-container" class="space-y-2.5"></div>
+
+                </div>
+
+
+                <!-- 実績バッジ -->
+                <div>
+
+                    <h3 class="font-bold text-sm mb-3 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-award text-emerald-500"></i>
+                        <span>実績バッジコレクション</span>
+                    </h3>
+
+                    <div id="badges-grid" class="grid grid-cols-2 gap-3"></div>
+
+                </div>
+
+            </section>
+
+        </main>
+
+
+
+        <!-- =====================================
+             下部ナビゲーション
+        ====================================== -->
+
+        <nav class="absolute bottom-0 left-0 right-0 glass-panel border-t border-slate-200/50 dark:border-slate-800/50 px-4 py-2.5 flex items-center justify-around z-20">
+
+            <button
+                onclick="switchView('timer')"
+                class="nav-btn flex flex-col items-center space-y-1 text-emerald-600 dark:text-emerald-400 transition"
+                data-target="timer"
+            >
+                <i class="fa-solid fa-clock text-lg"></i>
+                <span class="text-[10px] font-bold">タイマー</span>
+            </button>
+
+            <button
+                onclick="switchView('forest')"
+                class="nav-btn flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                data-target="forest"
+            >
+                <i class="fa-solid fa-tree text-lg"></i>
+                <span class="text-[10px] font-semibold">フォレスト</span>
+            </button>
+
+            <button
+                onclick="switchView('sounds')"
+                class="nav-btn flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                data-target="sounds"
+            >
+                <i class="fa-solid fa-headphones text-lg"></i>
+                <span class="text-[10px] font-semibold">サウンド</span>
+            </button>
+
+            <button
+                onclick="switchView('badges')"
+                class="nav-btn flex flex-col items-center space-y-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                data-target="badges"
+            >
+                <i class="fa-solid fa-trophy text-lg"></i>
+                <span class="text-[10px] font-semibold">実績・称号</span>
+            </button>
+
+        </nav>
+
+
+
+        <!-- =====================================
+             カスタムタイマー設定モーダル
+        ====================================== -->
+
+<div
+    id="custom-modal"
+    class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden"
+>
+    <div class="glass-panel w-full max-w-sm p-6 rounded-3xl shadow-2xl border animate-scaleUp">
+
+        <h3 class="font-bold text-base mb-2">
+            自由タイマー設定
+        </h3>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            時間・分・秒を自由に組み合わせられます。
+        </p>
+
+        <div class="grid grid-cols-3 gap-3 mb-6">
+
+            <div>
+                <label class="text-xs font-semibold block mb-2 text-center">時間</label>
+                <input
+                    type="number"
+                    id="custom-hours-input"
+                    min="0"
+                    max="99"
+                    value="0"
+                    class="w-full px-2 py-3 rounded-xl glass-card border text-center font-bold text-lg"
+                >
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold block mb-2 text-center">分</label>
+                <input
+                    type="number"
+                    id="custom-minutes-input"
+                    min="0"
+                    max="59"
+                    value="30"
+                    class="w-full px-2 py-3 rounded-xl glass-card border text-center font-bold text-lg"
+                >
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold block mb-2 text-center">秒</label>
+                <input
+                    type="number"
+                    id="custom-seconds-input"
+                    min="0"
+                    max="59"
+                    value="0"
+                    class="w-full px-2 py-3 rounded-xl glass-card border text-center font-bold text-lg"
+                >
+            </div>
+
+        </div>
+
+        <div class="flex space-x-2">
+
+            <button
+                onclick="closeCustomModal()"
+                class="flex-1 py-2.5 rounded-xl glass-card font-bold text-xs text-slate-500"
+            >
+                キャンセル
+            </button>
+
+            <button
+                onclick="applyCustomMinutes()"
+                class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white font-bold text-xs"
+            >
+                適用する
+            </button>
+
+        </div>
+
+    </div>
+</div>
+
+
+
+        <!-- =====================================
+             集中失敗モーダル
+        ====================================== -->
+
+        <div
+            id="penalty-modal"
+            class="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden"
+        >
+
+            <div class="glass-panel w-full max-w-sm p-6 rounded-3xl shadow-2xl border text-center animate-bounce">
+
+                <div class="w-16 h-16 rounded-3xl bg-rose-500/20 text-rose-500 flex items-center justify-center text-3xl mx-auto mb-4">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+
+                <h3 class="font-extrabold text-lg text-rose-600 dark:text-rose-400 mb-2">
+                    ウィンドウ離脱検知！
+                </h3>
+
+                <p class="text-xs text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
+                    集中セッション中に他のタブやウィンドウに移動したため、植物がショックを受けて枯死しました……。心を落ち着かせて再挑戦しましょう。
+                </p>
+
+                <button
+                    onclick="closePenaltyModal()"
+                    class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-bold text-sm shadow-lg shadow-rose-500/30 hover:opacity-90 transition"
+                >
+                    反省してやり直す
+                </button>
+
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- JavaScript -->
+    <script src="app.js" defer></script>
+
+</body>
+</html>
